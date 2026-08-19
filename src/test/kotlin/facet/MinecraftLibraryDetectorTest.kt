@@ -24,7 +24,7 @@ import com.demonwav.mcdev.framework.ProjectBuilderTest
 import com.demonwav.mcdev.platform.PlatformType
 import com.demonwav.mcdev.platform.adventure.framework.AdventureLibraryDetector
 import com.demonwav.mcdev.platform.bukkit.framework.ModernPaperLibraryDetector
-import com.demonwav.mcdev.platform.mcp.framework.McpLibraryDetector
+import com.demonwav.mcdev.platform.minecraft.framework.MinecraftLibraryDetector as MinecraftPlatformLibraryDetector
 import com.demonwav.mcdev.platform.mixin.framework.MixinLibraryDetector
 import com.demonwav.mcdev.platform.sponge.framework.SpongeLibraryDetector
 import com.demonwav.mcdev.platform.velocity.framework.VelocityLibraryDetector
@@ -171,7 +171,7 @@ class MinecraftLibraryDetectorTest : ProjectBuilderTest() {
             mapOf("example/Placeholder.java" to "package example; public class Placeholder {}"),
         )
 
-        val detector = McpLibraryDetector()
+        val detector = MinecraftPlatformLibraryDetector()
         assertTrue(detect(detector, minecraft))
         assertFalse(detect(detector, unrelated))
     }
