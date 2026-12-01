@@ -47,13 +47,12 @@ class UnpickGroupIndex : ScalarIndexExtension<String>() {
     private object Indexer : DataIndexer<String, Void?, FileContent> {
         override fun map(inputData: FileContent): Map<String, Void?> {
             val file = inputData.psiFile as? UnpickFile ?: return emptyMap()
-            return file.groupDefinitions.associate { (it.name ?: Util.DEFAULT_GROUP_KEY) to null }
+            // The default group isn't indexed, since almost every file defines it
+            return file.groupDefinitions.mapNotNull { it.name }.associateWith { null }
         }
     }
 
     object Util {
         val NAME = ID.create<String, Void?>("mcdev.UnpickGroupIndex")
-
-        const val DEFAULT_GROUP_KEY = ""
     }
 }

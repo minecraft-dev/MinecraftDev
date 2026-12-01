@@ -21,6 +21,7 @@
 package com.demonwav.mcdev.platform.minecraft.unpick.inspections
 
 import com.demonwav.mcdev.asset.MCDevBundle
+import com.demonwav.mcdev.platform.minecraft.unpick.UnpickFile
 import com.demonwav.mcdev.platform.minecraft.unpick.UnpickGroups
 import com.demonwav.mcdev.platform.minecraft.unpick.eval.UnpickExpressionEvaluator
 import com.demonwav.mcdev.platform.minecraft.unpick.eval.UnpickExpressionEvaluator.EvaluatedConstant
@@ -42,8 +43,14 @@ class DuplicateUnpickConstantInspection : LocalInspectionTool() {
                 val groupType = element.dataType?.dataType?.takeIf { it.isValidGroupType } ?: return
                 val scopes = scopeKey(element)
 
-                // Constants only conflict with constants in the same group with the same scope
-                val definitions = UnpickGroups.findDefinitions(element, element.name)
+                // Constants only conflict with constants in the same group with the same scope. The default group isn't
+                // indexed, so only the definitions of it in the same file are compared.
+                val name = element.name
+                val definitions = if (name != null) {
+                    UnpickGroups.findDefinitions(element, name)
+                } else {
+                    (element.containingFile as? UnpickFile)?.groupDefinitions.orEmpty().filter { it.name == null }
+                }
                     .filter { it.dataType?.dataType == groupType && scopeKey(it) == scopes }
                     .ifEmpty { listOf(element) }
 

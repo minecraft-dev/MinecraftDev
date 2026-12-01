@@ -22,9 +22,13 @@ package com.demonwav.mcdev.platform.minecraft.unpick
 
 import com.demonwav.mcdev.framework.BaseMinecraftTest
 import com.demonwav.mcdev.framework.EdtInterceptor
+import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickClassName
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
+import com.intellij.psi.util.PsiTreeUtil
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -60,6 +64,17 @@ class UnpickClassReferenceTest : BaseMinecraftTest() {
                             }
                         };
                     }
+                }
+                """,
+                configure = false,
+                allowAst = true,
+            )
+            java(
+                "com/other/Target.java",
+                """
+                package com.other;
+
+                public class Target {
                 }
                 """,
                 configure = false,
@@ -118,6 +133,35 @@ class UnpickClassReferenceTest : BaseMinecraftTest() {
         fixture.renameElement(findClass("com.example.Outer.Middle.Inner"), "Renamed")
         val text = fixture.tempDirFixture.getFile("usages.unpick")!!.let { fixture.psiManager.findFile(it)!!.text }
         Assertions.assertEquals(2, text.split("Outer\$Middle\$Renamed").size - 1, text)
+    }
+
+    private fun usagesFile() =
+        fixture.psiManager.findFile(fixture.tempDirFixture.getFile("usages.unpick")!!)!!
+
+    private fun bindFirstReference(targetName: String, newTarget: PsiElement) {
+        val reference = PsiTreeUtil.findChildrenOfType(usagesFile(), UnpickClassName::class.java)
+            .flatMap { it.references.asList() }
+            .first { it.canonicalText == targetName }
+        WriteCommandAction.runWriteCommandAction(project) {
+            reference.bindToElement(newTarget)
+        }
+    }
+
+    @Test
+    @DisplayName("Bind Outer Class Keeps Nested Classes")
+    fun bindOuterClassKeepsNestedClasses() {
+        bindFirstReference("com.example.Outer", findClass("com.other.Target"))
+        val text = usagesFile().text
+        Assertions.assertTrue(text.contains("com.other.Target\$Middle\$Inner.INNER_VALUE"), text)
+    }
+
+    @Test
+    @DisplayName("Bind Package Keeps Class Name")
+    fun bindPackageKeepsClassName() {
+        val newPackage = JavaPsiFacade.getInstance(project).findPackage("com.other")!!
+        bindFirstReference("com.example", newPackage)
+        val text = usagesFile().text
+        Assertions.assertTrue(text.contains("com.other.Outer\$Middle\$Inner.INNER_VALUE"), text)
     }
 
     private fun complete(text: String): List<String> {

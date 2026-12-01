@@ -20,6 +20,7 @@
 
 package com.demonwav.mcdev.platform.minecraft.unpick.psi.mixins.impl
 
+import com.demonwav.mcdev.platform.minecraft.unpick.UnpickIdentifiers
 import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickClassName
 import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickFieldExpression
 import com.demonwav.mcdev.platform.minecraft.unpick.psi.UnpickElementFactory
@@ -37,6 +38,7 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.ArrayUtil
+import com.intellij.util.IncorrectOperationException
 
 abstract class UnpickFieldNameImplMixin(node: ASTNode) : ASTWrapperPsiElement(node), UnpickFieldNameMixin {
 
@@ -76,6 +78,9 @@ abstract class UnpickFieldNameImplMixin(node: ASTNode) : ASTWrapperPsiElement(no
     override fun getCanonicalText(): String = text
 
     override fun handleElementRename(newElementName: String): PsiElement {
+        if (!UnpickIdentifiers.isValid(newElementName)) {
+            throw IncorrectOperationException()
+        }
         firstChild.replace(UnpickElementFactory.createIdentifier(project, newElementName))
         return this
     }

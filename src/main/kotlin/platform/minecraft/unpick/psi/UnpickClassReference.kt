@@ -20,7 +20,9 @@
 
 package com.demonwav.mcdev.platform.minecraft.unpick.psi
 
+import com.demonwav.mcdev.platform.minecraft.unpick.UnpickIdentifiers
 import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickClassName
+import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickPackageName
 import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickTypes
 import com.demonwav.mcdev.util.findQualifiedClass
 import com.demonwav.mcdev.util.namedAndUnnamedInnerClasses
@@ -89,20 +91,34 @@ class UnpickClassReference(
         } ?: throw IncorrectOperationException()
         val identifierRange = rangeInElement.shiftLeft(identifier.startOffsetInParent)
         val newText = identifierRange.replace(identifier.text, newElementName)
+        if (!UnpickIdentifiers.isValid(newText)) {
+            throw IncorrectOperationException()
+        }
         identifier.psi.replace(UnpickElementFactory.createIdentifier(element.project, newText))
         return element
     }
 
     override fun bindToElement(element: PsiElement): PsiElement {
-        val className = this.element as? UnpickClassName
-        if (element is PsiClass && className != null && !isPackage) {
-            val binaryName = ClassUtil.getBinaryClassName(element) ?: throw IncorrectOperationException()
-            return className.replace(UnpickElementFactory.createClassName(element.project, binaryName))
+        val newTargetName = when (element) {
+            is PsiClass if !isPackage -> ClassUtil.getBinaryClassName(element)
+            is PsiPackage if isPackage -> element.qualifiedName
+            else -> null
+        } ?: throw IncorrectOperationException()
+
+        // Keep the part of the name after this reference, e.g. the nested classes when the outer class is moved
+        val suffix = qualifiedName(this.element).substring(targetName.length)
+        val newName = (newTargetName + suffix).removePrefix(".")
+        if (!newName.split('.').all(UnpickIdentifiers::isValid)) {
+            throw IncorrectOperationException()
         }
-        if (element is PsiPackage && isPackage) {
-            return handleElementRename(element.name ?: throw IncorrectOperationException())
+
+        val project = this.element.project
+        val replacement = when (this.element) {
+            is UnpickClassName -> UnpickElementFactory.createClassName(project, newName)
+            is UnpickPackageName -> UnpickElementFactory.createPackageName(project, newName)
+            else -> throw IncorrectOperationException()
         }
-        throw IncorrectOperationException()
+        return this.element.replace(replacement)
     }
 
     companion object {

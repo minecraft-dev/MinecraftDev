@@ -31,10 +31,10 @@ import com.intellij.util.indexing.FileBasedIndex
 object UnpickGroups {
 
     /**
-     * Finds all definitions of the group with the given name, or of the default group if [name] is `null`.
+     * Finds all definitions of the group with the given name.
      */
-    fun findDefinitions(context: PsiElement, name: String?): List<UnpickGroupDefinition> {
-        return findFiles(context, name ?: UnpickGroupIndex.Util.DEFAULT_GROUP_KEY).flatMap { file ->
+    fun findDefinitions(context: PsiElement, name: String): List<UnpickGroupDefinition> {
+        return findFiles(context, name).flatMap { file ->
             file.groupDefinitions.filter { it.name == name }
         }
     }
@@ -54,7 +54,7 @@ object UnpickGroups {
         index.processAllKeys(
             UnpickGroupIndex.Util.NAME,
             { key ->
-                if (key != UnpickGroupIndex.Util.DEFAULT_GROUP_KEY && key !in result) {
+                if (key !in result) {
                     if (index.getContainingFiles(UnpickGroupIndex.Util.NAME, key, scope).isNotEmpty()) {
                         result += key
                     }

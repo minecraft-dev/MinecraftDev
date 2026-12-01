@@ -20,6 +20,7 @@
 
 package com.demonwav.mcdev.platform.minecraft.unpick.psi.mixins.impl
 
+import com.demonwav.mcdev.platform.minecraft.unpick.UnpickIdentifiers
 import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickClassName
 import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickTypes
 import com.demonwav.mcdev.platform.minecraft.unpick.psi.UnpickElementFactory
@@ -93,6 +94,9 @@ abstract class UnpickMethodNameImplMixin(node: ASTNode) : ASTWrapperPsiElement(n
     override fun handleElementRename(newElementName: String): PsiElement {
         if (isConstructor || isStaticInitializer) {
             return this
+        }
+        if (!UnpickIdentifiers.isValid(newElementName)) {
+            throw IncorrectOperationException()
         }
         val identifier = node.findChildByType(UnpickTypes.IDENTIFIER) ?: throw IncorrectOperationException()
         identifier.psi.replace(UnpickElementFactory.createIdentifier(project, newElementName))

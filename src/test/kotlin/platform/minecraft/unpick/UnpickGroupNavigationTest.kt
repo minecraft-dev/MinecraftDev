@@ -26,6 +26,7 @@ import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickGroupDefinitio
 import com.demonwav.mcdev.platform.minecraft.unpick.gen.psi.UnpickGroupRef
 import com.intellij.psi.PsiManager
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.refactoring.rename.RenameInputValidatorRegistry
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -111,6 +112,17 @@ class UnpickGroupNavigationTest : ProjectBuilderTest() {
         Assertions.assertEquals(2, texts[2].split("Colour").size - 1, texts[2])
         Assertions.assertTrue(texts[0].contains("group int Colour"), texts[0])
         Assertions.assertTrue(texts[1].contains("group int Colour"), texts[1])
+    }
+
+    @Test
+    @DisplayName("Rename Input Validation")
+    fun renameInputValidation() {
+        val validator = RenameInputValidatorRegistry.getInputValidator(definitions().first())!!
+        Assertions.assertTrue(validator.value("Color_2\$"))
+        Assertions.assertFalse(validator.value("Color 2"))
+        Assertions.assertFalse(validator.value("2Color"))
+        Assertions.assertFalse(validator.value("Color-2"))
+        Assertions.assertFalse(validator.value("Coloré"))
     }
 
     @Test

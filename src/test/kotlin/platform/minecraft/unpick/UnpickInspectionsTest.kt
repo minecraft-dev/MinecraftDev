@@ -30,9 +30,12 @@ import com.demonwav.mcdev.platform.minecraft.unpick.inspections.UnpickExpression
 import com.demonwav.mcdev.platform.minecraft.unpick.inspections.UnpickGroupTypeConflictInspection
 import com.demonwav.mcdev.platform.minecraft.unpick.inspections.UnpickTargetMismatchInspection
 import com.demonwav.mcdev.platform.minecraft.unpick.inspections.UnresolvedUnpickReferenceInspection
+import com.demonwav.mcdev.platform.minecraft.unpick.index.UnpickGroupIndex
 import com.intellij.codeInspection.LocalInspectionTool
+import com.intellij.util.indexing.FileBasedIndex
 import kotlin.reflect.KClass
 import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -240,6 +243,39 @@ class UnpickInspectionsTest : BaseMinecraftTest() {
             <warning descr="Constant evaluates to 7 when the wildcard is expanded to 'Inner.CHAR', which is also the value of 'com.example.Constants${'$'}Inner.VALUE'">com.example.Constants${'$'}Inner.* - 92</warning>
         """,
     )
+
+    @Test
+    @DisplayName("Default Groups Are Not Indexed")
+    fun defaultGroupsAreNotIndexed() {
+        buildProject {
+            unpick(
+                "other.unpick",
+                """
+                unpick v4
+                group int
+                    1
+                group int G
+                    com.example.Constants.TWO
+                """,
+                configure = false,
+            )
+        }
+        val keys = FileBasedIndex.getInstance().getAllKeys(UnpickGroupIndex.Util.NAME, project)
+        Assertions.assertFalse("" in keys, keys.toString())
+        Assertions.assertTrue("G" in keys, keys.toString())
+
+        // Default groups in other files aren't compared, named groups are
+        doTest(
+            DuplicateUnpickConstantInspection::class,
+            """
+            unpick v4
+            group int
+                1
+            group int G
+                <warning descr="Constant evaluates to 2, which is also the value of 'com.example.Constants.TWO'">2</warning>
+            """,
+        )
+    }
 
     @Test
     @DisplayName("Target Mismatches")
