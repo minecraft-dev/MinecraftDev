@@ -3,7 +3,7 @@
  *
  * https://mcdev.io/
  *
- * Copyright (C) 2025 minecraft-dev
+ * Copyright (C) 2026 minecraft-dev
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published
@@ -36,7 +36,6 @@ import com.intellij.ui.ComboboxSpeedSearch
 import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.bindItem
-import com.intellij.util.ui.AsyncProcessIcon
 import javax.swing.DefaultComboBoxModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,7 +50,7 @@ class ForgeVersionsCreatorProperty(
 
     private val defaultValue = createDefaultValue(descriptor.default)
 
-    private val loadingVersionsProperty = graph.property(true)
+    internal val downloadStatus = VersionDownloadStatus(graph)
     override val graphProperty: GraphProperty<ForgeVersions> = graph.property(defaultValue)
     var versions: ForgeVersions by graphProperty
 
@@ -89,9 +88,8 @@ class ForgeVersionsCreatorProperty(
 
     override fun buildUi(panel: Panel) {
         panel.row("") {
-            cell(AsyncProcessIcon("ForgeVersions download"))
-            label(MCDevBundle("creator.ui.versions_download.label"))
-        }.visibleIf(loadingVersionsProperty)
+            downloadStatus(downloadStatus, "ForgeVersions download", loadingLabel = true)
+        }.visibleIf(downloadStatus.loading)
 
         panel.row(MCDevBundle("creator.ui.mc_version.label")) {
             comboBox(mcVersionsModel)
@@ -107,7 +105,7 @@ class ForgeVersionsCreatorProperty(
                 .validationOnApply(BuiltinValidations.nonEmptyVersion)
                 .also { ComboboxSpeedSearch.installOn(it.component) }
         }.enabled(descriptor.editable != false)
-            .visibleIf(!loadingVersionsProperty)
+            .visibleIf(!downloadStatus.loading)
     }
 
     override fun setupProperty(reporter: TemplateValidationReporter) {
@@ -119,7 +117,7 @@ class ForgeVersionsCreatorProperty(
             }
 
             previousMcVersion = mcVersion
-            val availableForgeVersions = forgeVersion!!.getForgeVersions(mcVersion)
+            val availableForgeVersions = forgeVersion?.getForgeVersions(mcVersion).orEmpty()
                 .take(descriptor.limit ?: 50)
             forgeVersionsModel.removeAllElements()
             forgeVersionsModel.addAll(availableForgeVersions)
@@ -128,14 +126,16 @@ class ForgeVersionsCreatorProperty(
 
         descriptor.parameters?.get("mcVersionFilterParents")?.let { parents ->
             if (parents !is List<*> || parents.any { it !is String }) {
-                reporter.error("mcVersionFilterParents must be a list of strings")
+                reporter.error(MCDevBundle("creator.template.validation.must_be_string_list", "mcVersionFilterParents"))
             } else {
                 @Suppress("UNCHECKED_CAST")
                 this.mcVersionFilterParents = parents as List<String>
                 for (parent in parents) {
                     val parentProp = properties[parent]
                     if (parentProp == null) {
-                        reporter.error("Unknown mcVersionFilter parent $parent")
+                        reporter.error(
+                            MCDevBundle("creator.template.validation.unknown_mc_version_filter_parent", parent),
+                        )
                         continue
                     }
 
@@ -146,10 +146,13 @@ class ForgeVersionsCreatorProperty(
             }
         }
 
-        downloadVersions(context) {
-            reloadMinecraftVersions()
-
-            loadingVersionsProperty.set(false)
+        downloadVersions(context) { failure ->
+            if (failure == null) {
+                reloadMinecraftVersions()
+                downloadStatus.succeeded()
+            } else {
+                downloadStatus.failed(failure)
+            }
         }
     }
 
@@ -174,30 +177,32 @@ class ForgeVersionsCreatorProperty(
         val selectedMcVersion = when {
             mcVersionProperty.get() in mcVersions -> mcVersionProperty.get()
             defaultValue.minecraft in mcVersions -> defaultValue.minecraft
-            else -> mcVersions.first()
+            else -> mcVersions.firstOrNull() ?: emptyVersion
         }
         mcVersionProperty.set(selectedMcVersion)
     }
 
     companion object {
-        private var hasDownloadedVersions = false
-
+        @Volatile
         private var forgeVersion: ForgeVersion? = null
 
-        private fun downloadVersions(context: CreatorContext, uiCallback: () -> Unit) {
-            if (hasDownloadedVersions) {
-                uiCallback()
+        internal fun clearCache() {
+            forgeVersion = null
+        }
+
+        private fun downloadVersions(context: CreatorContext, uiCallback: (failure: Throwable?) -> Unit) {
+            if (forgeVersion != null) {
+                uiCallback(null)
                 return
             }
 
             val scope = context.childScope("ForgeVersionsCreatorProperty")
             scope.launch(Dispatchers.IO) {
-                forgeVersion = ForgeVersion.downloadData()
-
-                hasDownloadedVersions = true
+                val downloaded = ForgeVersion.downloadData()
+                downloaded.onSuccess { forgeVersion = it }
 
                 withContext(context.uiContext) {
-                    uiCallback()
+                    uiCallback(downloaded.exceptionOrNull())
                 }
             }
         }

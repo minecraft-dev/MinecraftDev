@@ -47,5 +47,5 @@ object MCDevBundle {
     fun pointer(@PropertyKey(resourceBundle = BUNDLE) key: String) = Supplier { invoke(key) }
 
     fun pointer(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any?) =
-        Supplier { invoke(key, params) }
+        Supplier { invoke(key, *params) }
 }
