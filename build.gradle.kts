@@ -171,7 +171,10 @@ dependencies {
     implementation(files(gradleToolingExtensionJar))
 
     implementation(libs.mixinExtras.expressions) {
+        // Shadows an old version of ASM
         exclude(group = "org.ow2.asm", module = "asm-debug-all")
+        // Provided by the platform; this library shadows an ancient version in tests and breaks Velocity
+        exclude(group = "org.apache.commons", module = "commons-lang3")
     }
     testLibs(libs.mixinExtras.common)
     implementation(libs.jgraphx)
