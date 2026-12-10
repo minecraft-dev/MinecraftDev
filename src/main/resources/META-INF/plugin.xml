@@ -549,6 +549,9 @@
         <resolveScopeEnlarger
             implementation="com.demonwav.mcdev.platform.fabric.reference.FabricModJsonResolveScopeEnlarger"/>
         <useScopeEnlarger implementation="com.demonwav.mcdev.platform.fabric.reference.FabricClientUseScopeEnlarger"/>
+
+        <annotator language="JAVA"
+                   implementationClass="com.demonwav.mcdev.platform.fabric.inspection.FabricSideAnnotator"/>
         <!--endregion-->
 
         <!--region ARCHITECTURY-->

@@ -21,9 +21,9 @@
 package com.demonwav.mcdev.platform.minecraft.fabricloom
 
 import com.demonwav.mcdev.asset.MCDevBundle
+import com.demonwav.mcdev.platform.fabric.inspection.FabricSideAnnotator
 import com.demonwav.mcdev.platform.forge.inspections.sideonly.Side
 import com.demonwav.mcdev.platform.forge.inspections.sideonly.SideOnlyUtil
-import com.demonwav.mcdev.util.findModule
 import com.demonwav.mcdev.util.runGradleTaskWithCallback
 import com.demonwav.mcdev.util.runWriteActionAndWait
 import com.intellij.codeInsight.AttachSourcesProvider
@@ -35,7 +35,6 @@ import com.intellij.openapi.util.ActionCallback
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiJavaFile
 import java.nio.file.Paths
-import org.jetbrains.plugins.gradle.util.GradleUtil
 
 class FabricLoomDecompileSourceProvider : AttachSourcesProvider {
     override fun getActions(
@@ -46,10 +45,7 @@ class FabricLoomDecompileSourceProvider : AttachSourcesProvider {
             return emptyList()
         }
 
-        val module = psiFile.findModule() ?: return emptyList()
-        val loomData = GradleUtil.findGradleModuleData(module)?.children
-            ?.find { it.key == FabricLoomData.KEY }?.data as? FabricLoomData
-            ?: return emptyList()
+        val loomData = FabricSideAnnotator.Util.getLoomData(psiFile) ?: return emptyList()
 
         val env = if (!loomData.splitMinecraftJar) {
             "single"
@@ -65,7 +61,8 @@ class FabricLoomDecompileSourceProvider : AttachSourcesProvider {
 
     private fun isClientClass(psiFile: PsiJavaFile): Boolean {
         return psiFile.classes.any { psiClass ->
-            return SideOnlyUtil.getSideForClass(psiClass).second == Side.CLIENT
+            FabricSideAnnotator.Util.check(psiClass)
+            SideOnlyUtil.getSideForClass(psiClass).second == Side.CLIENT
         }
     }
 

@@ -165,7 +165,7 @@ object SideOnlyUtil {
     }
 
     fun getFirstSide(list: List<Triple<SideAnnotation?, Side, PsiClass>>): Pair<SideAnnotation?, Side> {
-        return list.firstOrNull { it.first != null && it.second != Side.NONE }
+        return list.firstOrNull { it.second != Side.NONE }
             ?.let { it.first to it.second }
             ?: (null to Side.NONE)
     }
