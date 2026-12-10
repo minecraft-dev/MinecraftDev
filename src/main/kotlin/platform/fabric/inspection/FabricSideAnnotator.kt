@@ -30,6 +30,7 @@ import com.intellij.lang.annotation.Annotator
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import java.io.File
 import org.jetbrains.plugins.gradle.util.GradleUtil
 
@@ -64,17 +65,25 @@ class FabricSideAnnotator : Annotator {
             if (!path.contains("!/")) return null
             val jarName = path.substringBefore("!/").substringAfterLast('/').removeSuffix(".jar")
 
-            val loomData = getLoomData(psiClass) ?: return null
+            val loomData = getLoomData(psiClass.containingFile) ?: return null
             if (!loomData.splitMinecraftJar) return null
 
-            val clientDecompiler = loomData.decompileTasks["client"]?.firstOrNull() ?: return null
-            val clientJarName = File(clientDecompiler.sourcesPath).name.removeSuffix("-sources.jar")
+            val environment = loomData.decompileTasks.entries
+                .firstOrNull { (_, decompilers) ->
+                    decompilers.any { jarName == File(it.sourcesPath).name.removeSuffix("-sources.jar") }
+                }
+                ?.key
+                ?: return null
 
-            return if (jarName == clientJarName) Side.CLIENT else null
+            return when (environment) {
+                "client" -> Side.CLIENT
+                "server" -> Side.SERVER
+                else -> null
+            }
         }
 
-        fun getLoomData(element: PsiElement): FabricLoomData? {
-            val module = element.findModule() ?: return null
+        fun getLoomData(psiFile: PsiFile): FabricLoomData? {
+            val module = psiFile.findModule() ?: return null
             return GradleUtil.findGradleModuleData(module)?.children
                 ?.find { it.key == FabricLoomData.KEY }?.data as? FabricLoomData
         }
