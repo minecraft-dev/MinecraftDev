@@ -1,22 +1,37 @@
 name: Make sure PRs target the dev branch
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited]
+
+permissions: {}
 
 jobs:
   check-branch:
+    # "edited" also fires for title/body edits, so only run when the PR is opened or its base branch changes
+    if: github.event.action == 'opened' || github.event.changes.base != null
     runs-on: ubuntu-latest
     steps:
-      # Do not check out the repository here. See https://securitylab.github.com/research/github-actions-preventing-pwn-requests/
-      - uses: Vankka/pr-target-branch-action@v3
+      - name: Check PR base branch
+        id: check
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if [[ "$BASE_REF" != "dev" && "$BASE_REF" =~ [0-9]+\.[0-9] ]]; then
+            echo "::warning::This PR targets '$BASE_REF' instead of 'dev'."
+            echo "wrong-target=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save PR number
+        if: steps.check.outputs.wrong-target == 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p pr
+          echo "$PR_NUMBER" > pr/number
+      - name: Upload PR number
+        if: steps.check.outputs.wrong-target == 'true'
+        uses: actions/upload-artifact@v7
         with:
-          target: /\d+\.\d/
-          exclude: dev
-          change-to: dev
-          already-exists-action: nothing
-          comment: |
-            New PRs should target the `dev` branch. The base branch of this PR has been automatically changed to `dev`.
-            Please check that there are no merge conflicts.
+          name: pr-target-branch
+          path: pr/
+          retention-days: 1

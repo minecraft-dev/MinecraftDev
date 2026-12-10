@@ -1,0 +1,44 @@
+name: Comment on PRs that don't target the dev branch
+
+# Runs in the context of the base repository with a write token, after pr_check_target_branch.yml completes.
+# Do not check out or run any code from the PR here. See https://securitylab.github.com/research/github-actions-preventing-pwn-requests/
+
+on:
+  workflow_run:
+    workflows: ["Make sure PRs target the dev branch"]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment on PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          artifact_count=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
+            --jq '[.artifacts[] | select(.name == "pr-target-branch")] | length')
+          if [[ "$artifact_count" == "0" ]]; then
+            echo "PR targets the correct branch, nothing to do."
+            exit 0
+          fi
+
+          gh run download "$RUN_ID" --name pr-target-branch --dir "$RUNNER_TEMP/pr"
+          pr_number=$(head -c 20 "$RUNNER_TEMP/pr/number" | tr -d '[:space:]')
+          if [[ ! "$pr_number" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid PR number in artifact"
+            exit 1
+          fi
+
+          base_ref=$(gh pr view "$pr_number" --json baseRefName --jq .baseRefName)
+          if [[ "$base_ref" != "dev" && "$base_ref" =~ [0-9]+\.[0-9] ]]; then
+            gh pr comment "$pr_number" --body "> [!WARNING]
+          > New PRs should target the \`dev\` branch, but this PR targets \`$base_ref\`. Unless your PR contains changes specific to an IntelliJ version, please change the base branch to \`dev\` and check that there are no merge conflicts."
+          fi
