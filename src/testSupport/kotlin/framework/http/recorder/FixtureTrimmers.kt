@@ -29,13 +29,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger
 import javax.xml.parsers.DocumentBuilderFactory
-import javax.xml.transform.OutputKeys
-import javax.xml.transform.TransformerFactory
-import javax.xml.transform.dom.DOMSource
-import javax.xml.transform.stream.StreamResult
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.w3c.dom.Text
+import org.w3c.dom.ls.DOMImplementationLS
 
 /**
  * Rewrites a recorded body before it's saved, to keep fixtures small and their diffs readable. A trim may drop entries
@@ -113,9 +110,13 @@ class MavenMetadataTrim(
         // The JDK's serializer puts no newline after the declaration or at the end, so write those by hand
         val out = ByteArrayOutputStream()
         out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n".toByteArray())
-        TransformerFactory.newInstance().newTransformer().apply {
-            setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes")
-        }.transform(DOMSource(document), StreamResult(out))
+        val ls = document.implementation as DOMImplementationLS
+        ls.createLSSerializer().apply {
+            // Otherwise newlines are written as the platform line separator, \r\n on Windows. The JDK's Transformer
+            // has no way to change that.
+            newLine = "\n"
+            domConfig.setParameter("xml-declaration", false)
+        }.write(document, ls.createLSOutput().apply { byteStream = out; encoding = "UTF-8" })
         out.write('\n'.code)
         return out.toByteArray()
     }
