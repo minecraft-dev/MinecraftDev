@@ -22,11 +22,13 @@ package com.demonwav.mcdev.facet
 
 import com.demonwav.mcdev.platform.PlatformType
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
+import java.io.IOException
 import java.util.Properties
 import java.util.jar.Manifest
 
@@ -68,12 +70,8 @@ abstract class MavenMinecraftLibraryDetector(
     private val propertiesPath = "META-INF/maven/$groupId/$artifactId/pom.properties"
 
     final override fun isLibraryPresent(project: Project, scope: GlobalSearchScope): Boolean =
-        filesByName("pom.properties", scope).any { file ->
-            if (!file.hasRelativePath(propertiesPath)) {
-                return@any false
-            }
-
-            runCatching {
+        hasLibraryFile("pom.properties", propertiesPath, scope) { file ->
+            try {
                 val properties = Properties()
                 file.inputStream.use(properties::load)
 
@@ -81,7 +79,11 @@ abstract class MavenMinecraftLibraryDetector(
                     properties.getProperty("groupId") == groupId &&
                     properties.getProperty("artifactId") == artifactId) &&
                     properties.getProperty("version") != null
-            }.getOrDefault(false)
+            } catch (_: IOException) {
+                false
+            } catch (_: IllegalArgumentException) {
+                false
+            }
         }
 }
 
@@ -91,14 +93,17 @@ fun hasLibraryFile(
     scope: GlobalSearchScope,
     predicate: (VirtualFile) -> Boolean = { true },
 ): Boolean = filesByName(name, scope).any { file ->
+    ProgressManager.checkCanceled()
     file.hasRelativePath(relativePath) && predicate(file)
 }
 
 fun hasLibraryManifest(scope: GlobalSearchScope, predicate: (Manifest) -> Boolean): Boolean =
     hasLibraryFile("MANIFEST.MF", "META-INF/MANIFEST.MF", scope) { file ->
-        runCatching {
+        try {
             file.inputStream.use { input -> predicate(Manifest(input)) }
-        }.getOrDefault(false)
+        } catch (_: IOException) {
+            false
+        }
     }
 
 private fun filesByName(name: String, scope: GlobalSearchScope): Collection<VirtualFile> =

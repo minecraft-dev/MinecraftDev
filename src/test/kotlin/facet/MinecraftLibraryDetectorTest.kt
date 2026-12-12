@@ -30,11 +30,22 @@ import com.demonwav.mcdev.platform.sponge.framework.SpongeLibraryDetector
 import com.demonwav.mcdev.platform.velocity.framework.VelocityLibraryDetector
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.roots.ModuleRootModificationUtil
+import com.intellij.openapi.vfs.JarFileSystem
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.GlobalSearchScopes
+import com.intellij.testFramework.runInEdtAndWait
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
 
 class MinecraftLibraryDetectorTest : ProjectBuilderTest() {
 
@@ -130,31 +141,27 @@ class MinecraftLibraryDetectorTest : ProjectBuilderTest() {
     }
 
     @Test
-    fun `modern paper requires both class and versioning resource`() {
-        val both = createRoot(
-            "modern-paper",
-            mapOf(
-                "io/papermc/paper/ServerBuildInfo.java" to
-                    "package io.papermc.paper; public interface ServerBuildInfo {}",
-                "apiVersioning.json" to "{}",
-            ),
-        )
-        val classOnly = createRoot(
-            "modern-paper-class-only",
-            mapOf(
-                "io/papermc/paper/ServerBuildInfo.java" to
-                    "package io.papermc.paper; public interface ServerBuildInfo {}",
-            ),
-        )
-        val resourceOnly = createRoot(
-            "modern-paper-resource-only",
-            mapOf("apiVersioning.json" to "{}"),
+    fun `modern paper requires a marker class and valid version in the same jar`(@TempDir tempDir: Path) {
+        val markerName = "io/papermc/paper/ServerBuildInfo"
+        val marker = ClassWriter(0).apply {
+            visit(Opcodes.V17, Opcodes.ACC_PUBLIC, markerName, null, "java/lang/Object", null)
+            visitEnd()
+        }.toByteArray()
+        val classEntry = mapOf("$markerName.class" to marker)
+        val versionEntry = mapOf("apiVersioning.json" to """{"currentApiVersion":"1.21"}""".toByteArray())
+        val matchingJar = createJar(tempDir, "paper.jar", classEntry + versionEntry)
+        val classOnly = createJar(tempDir, "class-only.jar", classEntry)
+        val resourceOnly = createJar(tempDir, "resource-only.jar", versionEntry)
+        val invalidVersion = createJar(
+            tempDir,
+            "invalid-version.jar",
+            classEntry + ("apiVersioning.json" to """{"currentApiVersion":123}""".toByteArray()),
         )
 
         val detector = ModernPaperLibraryDetector()
-        assertTrue(detect(detector, both))
-        assertFalse(detect(detector, classOnly))
-        assertFalse(detect(detector, resourceOnly))
+        assertTrue(detect(detector, matchingJar))
+        assertFalse(detect(detector, classOnly, resourceOnly))
+        assertFalse(detect(detector, invalidVersion))
     }
 
     @Test
@@ -192,9 +199,25 @@ class MinecraftLibraryDetectorTest : ProjectBuilderTest() {
             .first { it.name == name }
     }
 
-    private fun detect(detector: MinecraftLibraryDetector, root: VirtualFile): Boolean {
+    private fun createJar(directory: Path, name: String, entries: Map<String, ByteArray>): VirtualFile {
+        val path = directory.resolve(name)
+        JarOutputStream(Files.newOutputStream(path)).use { stream ->
+            for ((entry, contents) in entries) {
+                stream.putNextEntry(JarEntry(entry))
+                stream.write(contents)
+                stream.closeEntry()
+            }
+        }
+
+        val localFile = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path))
+        val root = checkNotNull(JarFileSystem.getInstance().getJarRootForLocalFile(localFile))
+        runInEdtAndWait { ModuleRootModificationUtil.addModuleLibrary(module, root.url) }
+        return root
+    }
+
+    private fun detect(detector: MinecraftLibraryDetector, vararg roots: VirtualFile): Boolean {
         DumbService.getInstance(project).waitForSmartMode()
-        val scope = GlobalSearchScopes.directoryScope(project, root, true)
+        val scope = GlobalSearchScopes.directoriesScope(project, true, *roots)
         return runReadAction { detector.isLibraryPresent(project, scope) }
     }
 }

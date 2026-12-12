@@ -26,6 +26,7 @@ import com.demonwav.mcdev.platform.PlatformType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.readText
 import com.intellij.psi.search.GlobalSearchScope
+import java.io.IOException
 
 class VelocityLibraryDetector : ClassMinecraftLibraryDetector(
     PlatformType.VELOCITY,
@@ -36,8 +37,12 @@ class VelocityLibraryDetector : ClassMinecraftLibraryDetector(
     override fun isLibraryPresent(project: Project, scope: GlobalSearchScope): Boolean =
         super.isLibraryPresent(project, scope) ||
             hasLibraryFile("javax.annotation.processing.Processor", annotationProcessorsPath, scope) { file ->
-                file.readText().lineSequence().any {
-                    it.trim() == "com.velocitypowered.api.plugin.ap.PluginAnnotationProcessor"
+                try {
+                    file.readText().lineSequence().any {
+                        it == "com.velocitypowered.api.plugin.ap.PluginAnnotationProcessor"
+                    }
+                } catch (_: IOException) {
+                    false
                 }
             }
 }

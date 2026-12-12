@@ -20,17 +20,40 @@
 
 package com.demonwav.mcdev.platform.bukkit.framework
 
-import com.demonwav.mcdev.facet.ClassMinecraftLibraryDetector
-import com.demonwav.mcdev.facet.hasLibraryFile
+import com.demonwav.mcdev.facet.MinecraftLibraryDetector
 import com.demonwav.mcdev.platform.PlatformType
+import com.google.gson.Gson
+import com.google.gson.JsonParseException
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.JarFileSystem
+import com.intellij.openapi.vfs.readText
+import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
+import java.io.IOException
 
-class ModernPaperLibraryDetector : ClassMinecraftLibraryDetector(
-    PlatformType.PAPER,
-    "io.papermc.paper.ServerBuildInfo",
-) {
+class ModernPaperLibraryDetector : MinecraftLibraryDetector {
+    override val platformType = PlatformType.PAPER
+
     override fun isLibraryPresent(project: Project, scope: GlobalSearchScope): Boolean =
-        super.isLibraryPresent(project, scope) &&
-            hasLibraryFile("apiVersioning.json", "apiVersioning.json", scope)
+        FilenameIndex.getVirtualFilesByName("apiVersioning.json", scope).any { versionFile ->
+            ProgressManager.checkCanceled()
+            val jarRoot = JarFileSystem.getInstance().getRootByEntry(versionFile) ?: return@any false
+            if (!jarRoot.name.endsWith(".jar") || versionFile.parent != jarRoot) {
+                return@any false
+            }
+
+            val marker = jarRoot.findFileByRelativePath("io/papermc/paper/ServerBuildInfo.class") ?: return@any false
+            if (marker.isDirectory || !scope.contains(marker)) {
+                return@any false
+            }
+
+            try {
+                Gson().fromJson(versionFile.readText(), Map::class.java)?.get("currentApiVersion") is String
+            } catch (_: IOException) {
+                false
+            } catch (_: JsonParseException) {
+                false
+            }
+        }
 }

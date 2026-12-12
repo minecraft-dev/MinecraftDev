@@ -40,49 +40,52 @@ import com.intellij.openapi.roots.OrderEnumerator
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.psi.search.GlobalSearchScopes
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.plugins.gradle.util.GradleUtil
 
-@OptIn(FlowPreview::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @Service(Service.Level.PROJECT)
 class MinecraftFacetDetector(
     private val project: Project,
     scope: CoroutineScope,
 ) {
-    private val requests = MutableSharedFlow<Long>(
-        replay = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
-    private val requestedGeneration = AtomicLong()
+    private val requestedGeneration = MutableStateFlow(0L)
     private val completedGeneration = MutableStateFlow(0L)
 
     init {
         scope.launch {
-            requests
+            requestedGeneration
+                .filter { it > 0 }
                 .debounce(300.milliseconds)
-                .collectLatest { generation ->
-                    withBackgroundProgress(project, MCDevBundle("facet.detecting"), cancellable = true) {
-                        val detections = smartReadAction(project) { detectModules() }
-                        val needsReimport = withContext(Dispatchers.EDT) { applyDetections(detections) }
-                        coroutineContext.ensureActive()
-                        if (needsReimport) {
-                            withContext(Dispatchers.EDT) {
-                                ProjectReimporter.reimport(project)
-                            }
+                .transformLatest { generation ->
+                    val detections = withBackgroundProgress(project, MCDevBundle("facet.detecting"), cancellable = false) {
+                        smartReadAction(project) { detectModules() }
+                    }
+                    emit(generation to detections)
+                }
+                // A new request can cancel a scan or a result waiting to be applied. Once application starts,
+                // finish the batch and its reimport before applying the next result.
+                .buffer(0)
+                .collect { (generation, detections) ->
+                    withContext(Dispatchers.EDT) {
+                        if (applyDetections(detections)) {
+                            ProjectReimporter.reimport(project)
                         }
                     }
                     completedGeneration.value = generation
@@ -91,12 +94,12 @@ class MinecraftFacetDetector(
     }
 
     fun schedule() {
-        requests.tryEmit(requestedGeneration.incrementAndGet())
+        requestedGeneration.update { it + 1 }
     }
 
     @TestOnly
     suspend fun awaitLatestDetection() {
-        val generation = requestedGeneration.get()
+        val generation = requestedGeneration.value
         completedGeneration.first { it >= generation }
     }
 
@@ -154,8 +157,10 @@ class MinecraftFacetDetector(
 
     private suspend fun applyDetections(detections: List<ModuleDetection>): Boolean {
         var needsReimport = false
+        val context = currentCoroutineContext()
 
         for ((module, platformTypes) in detections) {
+            context.ensureActive()
             if (module.isDisposed) {
                 continue
             }
