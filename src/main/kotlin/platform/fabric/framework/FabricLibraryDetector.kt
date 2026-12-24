@@ -18,9 +18,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.demonwav.mcdev.platform.neoforge.framework
+package com.demonwav.mcdev.platform.fabric.framework
 
-import com.demonwav.mcdev.util.libraryKind
-import com.intellij.openapi.roots.libraries.LibraryKind
+import com.demonwav.mcdev.facet.ClassMinecraftLibraryDetector
+import com.demonwav.mcdev.platform.PlatformType
 
-val NEOFORGE_LIBRARY_KIND: LibraryKind by libraryKind("neoforge-library")
+class FabricLibraryDetector : ClassMinecraftLibraryDetector(
+    PlatformType.FABRIC,
+    "net.fabricmc.loader.api.FabricLoader",
+)

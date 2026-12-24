@@ -20,9 +20,17 @@
 
 package com.demonwav.mcdev.platform.bukkit.framework
 
-import com.demonwav.mcdev.util.libraryKind
-import com.intellij.openapi.roots.libraries.LibraryKind
+import com.demonwav.mcdev.facet.MavenMinecraftLibraryDetector
+import com.demonwav.mcdev.platform.PlatformType
 
-val BUKKIT_LIBRARY_KIND: LibraryKind by libraryKind("bukkit-api")
-val SPIGOT_LIBRARY_KIND: LibraryKind by libraryKind("spigot-api")
-val PAPER_LIBRARY_KIND: LibraryKind by libraryKind("paper-api")
+class BukkitLibraryDetector :
+    MavenMinecraftLibraryDetector(PlatformType.BUKKIT, "org.bukkit", "bukkit")
+
+class SpigotLibraryDetector :
+    MavenMinecraftLibraryDetector(PlatformType.SPIGOT, "org.spigotmc", "spigot-api")
+
+class OldPaperLibraryDetector :
+    MavenMinecraftLibraryDetector(PlatformType.PAPER, "com.destroystokyo.paper", "paper-api")
+
+class PaperLibraryDetector :
+    MavenMinecraftLibraryDetector(PlatformType.PAPER, "io.papermc.paper", "paper-api", false)
