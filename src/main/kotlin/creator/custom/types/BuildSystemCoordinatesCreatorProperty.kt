@@ -3,7 +3,7 @@
  *
  * https://mcdev.io/
  *
- * Copyright (C) 2025 minecraft-dev
+ * Copyright (C) 2026 minecraft-dev
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published
@@ -83,22 +83,24 @@ class BuildSystemCoordinatesCreatorProperty(
         if (projectNameProperty != null) {
             val projectName = projectNameProperty.get()
             if (projectName is String) {
-                coords = coords.copy(artifactId = projectName)
+                coords = coords.copy(artifactId = sanitizeArtifactId(projectName))
             }
 
             graphProperty.dependsOn(projectNameProperty, false) {
                 val newProjectName = projectNameProperty.get()
                 if (newProjectName is String) {
-                    val sanitizedArtifactId = newProjectName.lowercase()
-                        .replace(Regex("\\W+"), "-")
-                        .removeSuffix("-")
-                    coords.copy(artifactId = sanitizedArtifactId)
+                    coords.copy(artifactId = sanitizeArtifactId(newProjectName))
                 } else {
                     coords
                 }
             }
         }
     }
+
+    private fun sanitizeArtifactId(projectName: String): String =
+        projectName.lowercase()
+            .replace(Regex("\\W+"), "-")
+            .removeSuffix("-")
 
     override fun buildUi(panel: Panel) {
         panel.collapsibleGroup(MCDevBundle("creator.ui.group.title")) {
