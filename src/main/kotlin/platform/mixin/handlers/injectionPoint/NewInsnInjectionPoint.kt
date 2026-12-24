@@ -29,7 +29,6 @@ import com.demonwav.mcdev.platform.mixin.util.MixinConstants.Annotations.AT
 import com.demonwav.mcdev.platform.mixin.util.findClassNodeByPsiClass
 import com.demonwav.mcdev.platform.mixin.util.findMethods
 import com.demonwav.mcdev.util.Quantifier
-import com.demonwav.mcdev.util.constantStringValue
 import com.demonwav.mcdev.util.fullQualifiedName
 import com.demonwav.mcdev.util.internalName
 import com.demonwav.mcdev.util.shortName
@@ -221,7 +220,7 @@ class NewInsnSelectorParser : MixinSelectorParser {
         // check we're inside NEW
         val at = context.parentOfType<PsiAnnotation>() ?: return null
         if (!at.hasQualifiedName(AT)) return null
-        if (at.findAttributeValue("value")?.constantStringValue != "NEW") return null
+        if (AtResolver.getInjectionPoint(at) !is NewInsnInjectionPoint) return null
 
         val parsed = MemberInfo.parse(value) ?: return null
         return if (parsed.owner == null && parsed.name == null) {
