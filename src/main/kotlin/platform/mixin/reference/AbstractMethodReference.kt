@@ -136,7 +136,7 @@ abstract class AbstractMethodReference : PolyReferenceResolver(), MixinReference
         }
     }
 
-    fun resolveForNavigation(context: PsiElement): Array<PsiElement>? {
+    open fun resolveForNavigation(context: PsiElement): Array<PsiElement>? {
         return resolveWithSelectors(context)?.mapNotNull { (selector, target) ->
             selector.findSourceMethod(
                 target.clazz,

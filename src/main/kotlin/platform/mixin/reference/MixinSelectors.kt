@@ -498,7 +498,7 @@ data class DescSelector(
     override val quantifier: Quantifier,
 ) : MixinSelector {
     override fun matchField(owner: String, name: String, desc: String): Boolean {
-        return this.owners.contains(owner) && this.name == name && this.fieldDescriptor.substringBefore("(") == desc
+        return this.owners.contains(owner) && this.name == name && this.fieldDescriptor == desc
     }
 
     override fun matchMethod(owner: String, name: String, desc: String): Boolean {
@@ -509,8 +509,12 @@ data class DescSelector(
         return this.name == name
     }
 
-    override val owner = owners.singleOrNull()
-    override val fieldDescriptor = methodDescriptor.substringBefore('(')
+    override val owner = owners.singleOrNull()?.replace('/', '.')
+
+    // @Desc can describe both methods and fields. Fields only use the type in ret and ignore args
+    override val fieldDescriptor: String = Type.getReturnType(methodDescriptor).descriptor
+    override val canMatchFields get() = true
+    override val canMatchMethods get() = true
 
     override fun withQuantifier(quantifier: Quantifier) = copy(quantifier = quantifier)
 }
