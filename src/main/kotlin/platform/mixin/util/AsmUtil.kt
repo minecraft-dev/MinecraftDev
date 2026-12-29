@@ -242,11 +242,11 @@ fun findClassNodeByPsiClass(psiClass: PsiClass, module: Module? = psiClass.findM
                 val classFile = parentDir.findChild("${fqn.substringAfterLast('.')}.class")
                     ?: return@lockedCached null
                 val node = ClassNode(Opcodes.ASM7)
-                classFile.inputStream.use { ClassReader(it).accept(node, 0) }
+                classFile.inputStream.use { ClassReader(it).accept(node, ClassReader.EXPAND_FRAMES) }
                 node
             } else {
                 val node = ClassNode(Opcodes.ASM7)
-                ClassReader(bytes).accept(node, 0)
+                ClassReader(bytes).accept(node, ClassReader.EXPAND_FRAMES)
                 node
             }
         } catch (e: Throwable) {
