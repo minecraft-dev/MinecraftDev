@@ -440,11 +440,15 @@ object LocalVariables {
 
         val frames = method.instructions.iterator().asSequence().filterIsInstance<FrameNode>().toList()
         val frame = arrayOfNulls<LocalVariable>(method.maxLocals)
+        // Slot sizes of the locals in the current stack map frame. F_CHOP only says how many locals it removes, not how
+        // many slots they take.
+        var frameLocalSizes = emptyList<Int>()
         var local = 0
 
         // Initialise implicit "this" reference in non-static methods
         if (!method.hasAccess(Opcodes.ACC_STATIC)) {
             frame[local++] = LocalVariable("this", Type.getObjectType(classNode.name).toString(), null, null, null, 0)
+            frameLocalSizes += 1
         }
 
         // Initialise method arguments
@@ -457,12 +461,12 @@ object LocalVariables {
             }
             frame[local] = LocalVariable(name, argType.toString(), null, null, null, local, isNamed = localName != null && settings.namedParameters)
             local += argType.size
+            frameLocalSizes += argType.size
         }
 
         val initialFrameSize = local
         var frameSize = local
         var frameIndex = -1
-        var lastFrameSize = local
         var knownFrameSize = local
         var storeInsn: VarInsnNode? = null
 
@@ -499,29 +503,12 @@ object LocalVariables {
                     if (insn.type == Opcodes.F_SAME || insn.type == Opcodes.F_SAME1) {
                         return
                     }
-                    val frameNodeSize = insn.computeFrameSize(initialFrameSize)
                     val frameData = frames.getOrNull(frameIndex)
-                    if (frameData != null) {
-                        if (frameData.type == Opcodes.F_FULL) {
-                            frameSize = frameNodeSize.coerceAtLeast(initialFrameSize)
-                            lastFrameSize = frameSize
-                            knownFrameSize = lastFrameSize
-                        } else {
-                            frameSize = getAdjustedFrameSize(
-                                frameSize,
-                                frameData.type,
-                                frameData.computeFrameSize(initialFrameSize),
-                                initialFrameSize,
-                            )
-                        }
-                    } else {
-                        frameSize =
-                            getAdjustedFrameSize(
-                                frameSize,
-                                insn.type,
-                                frameNodeSize,
-                                initialFrameSize,
-                            )
+                    val appendPos = frameLocalSizes.sum()
+                    frameLocalSizes = getAdjustedFrameLocalSizes(frameLocalSizes, frameData ?: insn)
+                    frameSize = frameLocalSizes.sum().coerceAtLeast(initialFrameSize)
+                    if (frameData?.type == Opcodes.F_FULL) {
+                        knownFrameSize = frameSize
                     }
 
                     // Sanity check
@@ -541,12 +528,10 @@ object LocalVariables {
                         for (framePos in frameSize until frame.size) {
                             frame[framePos] = ZombieLocalVariable.of(frame[framePos], ZombieLocalVariable.CHOP)
                         }
-                        lastFrameSize = frameSize
-                        knownFrameSize = lastFrameSize
+                        knownFrameSize = frameSize
                         return
                     }
-                    var framePos = if (insn.type == Opcodes.F_APPEND) lastFrameSize else 0
-                    lastFrameSize = frameSize
+                    var framePos = if (insn.type == Opcodes.F_APPEND) appendPos else 0
 
                     // localPos tracks the location in the frame node's locals list, which doesn't leave space for TOP entries
                     var localPos = 0
@@ -664,13 +649,12 @@ object LocalVariables {
         return frame
     }
 
-    private fun getAdjustedFrameSize(currentSize: Int, type: Int, size: Int, initialFrameSize: Int): Int {
-        return when (type) {
-            Opcodes.F_NEW, Opcodes.F_FULL -> size.coerceAtLeast(initialFrameSize)
-            Opcodes.F_APPEND -> currentSize + size
-            Opcodes.F_CHOP -> (size - currentSize).coerceAtLeast(initialFrameSize)
-            Opcodes.F_SAME, Opcodes.F_SAME1 -> currentSize
-            else -> currentSize
+    private fun getAdjustedFrameLocalSizes(currentSizes: List<Int>, frameNode: FrameNode): List<Int> {
+        return when (frameNode.type) {
+            Opcodes.F_NEW, Opcodes.F_FULL -> frameNode.computeLocalSizes()
+            Opcodes.F_APPEND -> currentSizes + frameNode.computeLocalSizes()
+            Opcodes.F_CHOP -> currentSizes.dropLast(frameNode.local.size)
+            else -> currentSizes
         }
     }
 
@@ -685,15 +669,8 @@ object LocalVariables {
         }
     }
 
-    private fun FrameNode.computeFrameSize(initialFrameSize: Int): Int {
-        if (this.local == null) {
-            return initialFrameSize
-        }
-        var size = 0
-        for (local in this.local) {
-            size += if (local == Opcodes.DOUBLE || local == Opcodes.LONG) 2 else 1
-        }
-        return size.coerceAtLeast(initialFrameSize)
+    private fun FrameNode.computeLocalSizes(): List<Int> {
+        return local.orEmpty().map { if (it == Opcodes.DOUBLE || it == Opcodes.LONG) 2 else 1 }
     }
 
     fun getLocalVariableAt(
