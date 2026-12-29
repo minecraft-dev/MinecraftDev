@@ -43,4 +43,18 @@ public class LocalsTestData {
             }
         }
     }
+
+    public void wideLocalLeavesScopeBeforeIncrement(int size) {
+        for (int x = 0; x < size; x++) {
+            for (int z = 0; z < size; z++) {
+                long product = (long) x * z;
+                if (product == 0) {
+                    System.out.println("zero");
+                }
+                if (product > size) {
+                    return;
+                }
+            }
+        }
+    }
 }

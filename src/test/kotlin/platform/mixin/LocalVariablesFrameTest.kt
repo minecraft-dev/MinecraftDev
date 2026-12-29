@@ -22,9 +22,15 @@ package com.demonwav.mcdev.platform.mixin
 
 import com.demonwav.mcdev.framework.EdtInterceptor
 import com.demonwav.mcdev.platform.mixin.inspection.MixinAnnotationTargetInspection
+import com.demonwav.mcdev.platform.mixin.util.LocalVariables
+import com.demonwav.mcdev.platform.mixin.util.findClassNodeByPsiClass
+import com.intellij.psi.JavaPsiFacade
+import com.intellij.psi.search.GlobalSearchScope
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.objectweb.asm.tree.IincInsnNode
 
 @ExtendWith(EdtInterceptor::class)
 @DisplayName("Local variables across stack map frames test")
@@ -75,5 +81,23 @@ class LocalVariablesFrameTest : BaseMixinTest() {
     @DisplayName("Local Leaves Scope Before Increment")
     fun localLeavesScopeBeforeIncrement() {
         doTest("localLeavesScopeBeforeIncrement")
+    }
+
+    @Test
+    @DisplayName("Wide Local Leaves Scope Before Increment")
+    fun wideLocalLeavesScopeBeforeIncrement() {
+        doTest("wideLocalLeavesScopeBeforeIncrement")
+
+        val psiClass = JavaPsiFacade.getInstance(project).findClass(
+            "com.demonwav.mcdev.mixintestdata.locals.LocalsTestData",
+            GlobalSearchScope.allScope(project),
+        )!!
+        val classNode = findClassNodeByPsiClass(psiClass, module)!!
+        val method = classNode.methods.first { it.name == "wideLocalLeavesScopeBeforeIncrement" }
+        val zIncrement = method.instructions.first { it is IincInsnNode && it.`var` == 3 }
+        // Locals dropped by a frame are still reported at the instruction right after it, so look one further
+        val locals = LocalVariables.getLocals(module, classNode, method, zIncrement.next)!!
+
+        assertEquals(listOf("x", "z", null, null), locals.drop(2).map { it?.name })
     }
 }
