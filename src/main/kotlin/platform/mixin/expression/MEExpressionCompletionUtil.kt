@@ -1112,7 +1112,7 @@ object MEExpressionCompletionUtil {
         val definitionValue = buildString {
             append("local = @${MixinConstants.MixinExtras.LOCAL}(")
             if (isTypeAccessible) {
-                append("type = ${type.className}.class, ")
+                append("type = ${type.canonicalName}.class, ")
             }
 
             if (mixinLocalName != null) {
