@@ -20,6 +20,7 @@
 
 package com.demonwav.mcdev.platform.mixin.inspection.injector
 
+import com.demonwav.mcdev.MinecraftSettings
 import com.demonwav.mcdev.asset.MCDevBundle
 import com.demonwav.mcdev.platform.mixin.handlers.InjectorAnnotationHandler
 import com.demonwav.mcdev.platform.mixin.handlers.InsnInjectorAnnotationHandler
@@ -29,6 +30,7 @@ import com.demonwav.mcdev.platform.mixin.inspection.MixinInspection
 import com.demonwav.mcdev.platform.mixin.util.MixinConstants
 import com.demonwav.mcdev.platform.mixin.util.MixinConstants.Annotations.COERCE
 import com.demonwav.mcdev.platform.mixin.util.MixinConstants.Classes.CALLBACK_INFO
+import com.demonwav.mcdev.platform.mixin.util.MixinConstants.Classes.CALLBACK_INFO_RETURNABLE
 import com.demonwav.mcdev.platform.mixin.util.findDelegateConstructorCall
 import com.demonwav.mcdev.platform.mixin.util.hasAccess
 import com.demonwav.mcdev.platform.mixin.util.isConstructor
@@ -373,7 +375,9 @@ class InvalidInjectorMethodSignatureInspection : MixinInspection() {
 
         private companion object {
             fun suggestedParamNames(type: PsiType): List<String> = when {
-                type.equalsToText(CALLBACK_INFO) -> listOf("ci")
+                type.equalsToText(CALLBACK_INFO) -> listOf(MinecraftSettings.instance.mixinCallbackInfoParamName)
+                type.equalsToText(CALLBACK_INFO_RETURNABLE) ->
+                    listOf(MinecraftSettings.instance.mixinCallbackInfoReturnableParamName)
                 else -> emptyList()
             }
         }

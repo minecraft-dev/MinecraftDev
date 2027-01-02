@@ -35,6 +35,7 @@ import com.intellij.ui.dsl.builder.BottomGap
 import com.intellij.ui.dsl.builder.MutableProperty
 import com.intellij.ui.dsl.builder.bindItem
 import com.intellij.ui.dsl.builder.bindSelected
+import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.util.IconUtil
 import java.awt.Font
@@ -101,6 +102,16 @@ class MinecraftConfigurable : Configurable {
             row {
                 checkBox(MCDevBundle("minecraft.settings.mixin.mixin_class_icon"))
                     .bindSelected(settings::mixinClassIcon)
+            }
+            row(MCDevBundle("minecraft.settings.mixin.callback_info_param_name")) {
+                textField()
+                    .bindText(settings::mixinCallbackInfoParamName)
+                    .align(AlignX.FILL)
+            }
+            row(MCDevBundle("minecraft.settings.mixin.callback_info_returnable_param_name")) {
+                textField()
+                    .bindText(settings::mixinCallbackInfoReturnableParamName)
+                    .align(AlignX.FILL)
             }
         }
 
