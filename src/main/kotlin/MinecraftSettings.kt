@@ -21,6 +21,8 @@
 package com.demonwav.mcdev
 
 import com.demonwav.mcdev.asset.MCDevBundle
+import com.demonwav.mcdev.util.isJavaKeyword
+import com.demonwav.mcdev.util.toJavaIdentifier
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.State
@@ -44,6 +46,9 @@ class MinecraftSettings : PersistentStateComponent<MinecraftSettings.State> {
         var forceExternalAnnotations: Boolean = true,
 
         var mixinClassIcon: Boolean = true,
+
+        var mixinCallbackInfoParamName: String = "ci",
+        var mixinCallbackInfoReturnableParamName: String = "cir",
 
         var creatorTemplateRepos: List<TemplateRepo> = listOf(TemplateRepo.makeBuiltinRepo()),
         var creatorMavenRepos: List<MavenRepo> = listOf(),
@@ -137,6 +142,23 @@ class MinecraftSettings : PersistentStateComponent<MinecraftSettings.State> {
         set(mixinClassIcon) {
             state.mixinClassIcon = mixinClassIcon
         }
+
+    var mixinCallbackInfoParamName: String
+        get() = sanitizeParamName(state.mixinCallbackInfoParamName, "ci")
+        set(callbackInfoParamName) {
+            state.mixinCallbackInfoParamName = callbackInfoParamName.trim()
+        }
+
+    var mixinCallbackInfoReturnableParamName: String
+        get() = sanitizeParamName(state.mixinCallbackInfoReturnableParamName, "cir")
+        set(callbackInfoReturnableParamName) {
+            state.mixinCallbackInfoReturnableParamName = callbackInfoReturnableParamName.trim()
+        }
+
+    private fun sanitizeParamName(value: String, defaultName: String): String {
+        val name = value.trim().ifEmpty { defaultName }.toJavaIdentifier()
+        return if (name.isJavaKeyword()) "_$name" else name
+    }
 
     var creatorTemplateRepos: List<TemplateRepo>
         get() = state.creatorTemplateRepos.map { it.copy() }

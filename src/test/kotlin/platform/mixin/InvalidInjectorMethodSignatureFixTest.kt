@@ -20,10 +20,12 @@
 
 package com.demonwav.mcdev.platform.mixin
 
+import com.demonwav.mcdev.MinecraftSettings
 import com.demonwav.mcdev.framework.EdtInterceptor
 import com.demonwav.mcdev.framework.testAllInspectionFixes
 import com.demonwav.mcdev.framework.testInspectionFix
 import com.demonwav.mcdev.platform.mixin.inspection.injector.InvalidInjectorMethodSignatureInspection
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -49,6 +51,45 @@ class InvalidInjectorMethodSignatureFixTest : BaseMixinTest() {
     @Test
     @DisplayName("Inject simple case with MixinExtras Sugar")
     fun injectSimpleCaseWithMixinExtrasSugar() = doSingleTest("inject/simpleCaseWithMixinExtrasSugar")
+
+    @Test
+    @DisplayName("Inject uses configured CallbackInfo parameter name")
+    fun injectCustomCallbackInfoParamName() {
+        withCallbackParamNames("callback", "callbackReturnable") {
+            doSingleTest("inject/customCallbackInfoParamName")
+        }
+    }
+
+    @Test
+    @DisplayName("Inject uses configured CallbackInfoReturnable parameter name")
+    fun injectCustomCallbackInfoReturnableParamName() {
+        withCallbackParamNames("callback", "callbackReturnable") {
+            doSingleTest("inject/customCallbackInfoReturnableParamName")
+        }
+    }
+
+    private fun withCallbackParamNames(infoName: String, returnableName: String, action: () -> Unit) {
+        val settings = MinecraftSettings.instance
+        val previousInfoName = settings.mixinCallbackInfoParamName
+        val previousReturnableName = settings.mixinCallbackInfoReturnableParamName
+        try {
+            settings.mixinCallbackInfoParamName = infoName
+            settings.mixinCallbackInfoReturnableParamName = returnableName
+            action()
+        } finally {
+            settings.mixinCallbackInfoParamName = previousInfoName
+            settings.mixinCallbackInfoReturnableParamName = previousReturnableName
+        }
+    }
+
+    @Test
+    @DisplayName("Configured CallbackInfo parameter names are sanitized")
+    fun callbackParamNamesAreSanitized() {
+        withCallbackParamNames("1st callback", "class") {
+            assertEquals("_1st_callback", MinecraftSettings.instance.mixinCallbackInfoParamName)
+            assertEquals("_class", MinecraftSettings.instance.mixinCallbackInfoReturnableParamName)
+        }
+    }
 
     @Test
     @DisplayName("Inject with captured locals")

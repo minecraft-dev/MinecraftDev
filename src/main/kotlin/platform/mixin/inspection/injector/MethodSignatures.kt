@@ -20,6 +20,7 @@
 
 package com.demonwav.mcdev.platform.mixin.inspection.injector
 
+import com.demonwav.mcdev.MinecraftSettings
 import com.demonwav.mcdev.platform.mixin.util.TypeKind
 import com.demonwav.mcdev.platform.mixin.util.callbackInfoReturnableType
 import com.demonwav.mcdev.platform.mixin.util.callbackInfoType
@@ -191,11 +192,12 @@ class InjectSignatures private constructor(
             returnType: PsiType,
             locals: List<Parameter>
         ): InjectSignatures? {
+            val settings = MinecraftSettings.instance
             val ciParam = if (returnType == PsiTypes.voidType()) {
-                Parameter("ci", callbackInfoType(context.project))
+                Parameter(settings.mixinCallbackInfoParamName, callbackInfoType(context.project))
             } else {
                 Parameter(
-                    "cir",
+                    settings.mixinCallbackInfoReturnableParamName,
                     callbackInfoReturnableType(context.project, context, returnType) ?: return null,
                 )
             }
